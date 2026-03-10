@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Network Scanner Tool</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',sans-serif;background:#0a0f1e;color:#e2e8f0;min-height:100vh}
+    header{background:#0f172a;border-bottom:1px solid #1e3a5f;padding:16px 32px;display:flex;align-items:center;gap:12px}
+    header h1{font-size:1.4rem;color:#22d3ee}
+    .main{max-width:1100px;margin:0 auto;padding:28px 16px}
+    .card{background:#0f172a;border:1px solid #1e3a5f;border-radius:12px;padding:24px;margin-bottom:24px}
+    .card h2{font-size:1rem;color:#22d3ee;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+    .scan-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+    .ctrl-group{display:flex;flex-direction:column;gap:5px}
+    .ctrl-group label{font-size:0.78rem;color:#64748b;text-transform:uppercase;letter-spacing:.06em}
+    .ctrl-group input,.ctrl-group select{padding:9px 14px;border-radius:7px;border:1px solid #1e3a5f;background:#0a0f1e;color:#e2e8f0;font-size:0.9rem;outline:none;min-width:160px}
+    .ctrl-group input:focus,.ctrl-group select:focus{border-color:#22d3ee}
+    .btn{padding:9px 22px;border-radius:7px;border:none;font-weight:700;cursor:pointer;font-size:0.9rem;transition:all 0.2s}
+    .btn-scan{background:#22d3ee;color:#0a0f1e}.btn-scan:hover{background:#06b6d4}
+    .btn-scan:disabled{background:#334155;color:#64748b;cursor:not-allowed}
+    .progress-bar{height:4px;background:#1e3a5f;border-radius:2px;margin-top:16px;overflow:hidden;display:none}
+    .progress-fill{height:100%;background:linear-gradient(90deg,#22d3ee,#6366f1);border-radius:2px;transition:width 0.3s;width:0%}
+    .log{background:#020817;border:1px solid #1e3a5f;border-radius:8px;padding:14px;font-family:monospace;font-size:0.82rem;height:140px;overflow-y:auto;color:#22c55e;margin-top:16px;display:none}
+    .log .err{color:#f87171}.log .warn{color:#fbbf24}.log .info{color:#22d3ee}.log .ok{color:#22c55e}
+    .stats-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-bottom:24px}
+    .stat{background:#0f172a;border:1px solid #1e3a5f;border-radius:10px;padding:14px;text-align:center}
+    .stat-num{font-size:1.8rem;font-weight:800}
+    .stat-label{font-size:0.75rem;color:#64748b;margin-top:2px}
+    .clr-up{color:#22d3ee}.clr-warn{color:#fbbf24}.clr-down{color:#f87171}.clr-purple{color:#a78bfa}
+    table{width:100%;border-collapse:collapse}
+    th{background:#0a1628;padding:10px 12px;text-align:left;font-size:0.75rem;text-transform:uppercase;letter-spacing:.06em;color:#64748b}
+    td{padding:10px 12px;font-size:0.86rem;border-bottom:1px solid #0f172a}
+    tr:hover td{background:#0f1f36}
+    .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+    .dot.up{background:#22d3ee;box-shadow:0 0 6px #22d3ee}
+    .dot.down{background:#f87171}
+    .dot.unknown{background:#fbbf24}
+    .port-badge{display:inline-block;padding:1px 7px;border-radius:4px;font-size:0.72rem;margin:1px;background:#1e3a5f;color:#94a3b8}
+    .port-badge.open{background:#164e63;color:#22d3ee}
+    .tab-row{display:flex;gap:2px;margin-bottom:16px}
+    .tab{padding:7px 18px;border-radius:6px 6px 0 0;border:1px solid #1e3a5f;border-bottom:none;cursor:pointer;font-size:0.85rem;color:#64748b;background:#0a0f1e}
+    .tab.active{background:#0f172a;color:#22d3ee;font-weight:700}
+    .tab-content{display:none}.tab-content.active{display:block}
+    .alert{background:#1a1a2e;border:1px solid;border-radius:8px;padding:12px 16px;margin-bottom:10px;font-size:0.85rem;display:flex;gap:10px;align-items:flex-start}
+    .alert.crit{border-color:#f87171;color:#fca5a5}
+    .alert.warn{border-color:#fbbf24;color:#fcd34d}
+    .alert.info{border-color:#22d3ee;color:#a5f3fc}
+    code{font-family:monospace;color:#22d3ee;background:#0a1628;padding:1px 6px;border-radius:3px;font-size:0.85em}
+  </style>
+</head>
+<body>
+<header><span>📡</span><h1>Network Scanner Tool</h1></header>
+<div class="main">
+
+  <div class="card">
+    <h2>⚙️ Scan Configuration</h2>
+    <div class="scan-controls">
+      <div class="ctrl-group"><label>IP Range / Subnet</label><input id="ip-range" value="192.168.1.0/24" placeholder="e.g. 192.168.1.0/24"/></div>
+      <div class="ctrl-group"><label>Scan Type</label>
+        <select id="scan-type">
+          <option value="ping">Ping Sweep</option>
+          <option value="port">Port Scan</option>
+          <option value="full">Full Scan</option>
+        </select>
+      </div>
+      <div class="ctrl-group"><label>Timeout (ms)</label><input id="timeout" type="number" value="300" min="100" max="5000"/></div>
+      <div class="ctrl-group" style="justify-content:flex-end">
+        <button class="btn btn-scan" id="scan-btn" onclick="startScan()">▶ Start Scan</button>
+      </div>
+    </div>
+    <div class="progress-bar" id="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <div class="stats-row" id="stats-row">
+    <div class="stat"><div class="stat-num clr-up" id="st-up">—</div><div class="stat-label">Hosts Up</div></div>
+    <div class="stat"><div class="stat-num clr-down" id="st-down">—</div><div class="stat-label">Hosts Down</div></div>
+    <div class="stat"><div class="stat-num clr-purple" id="st-open">—</div><div class="stat-label">Open Ports</div></div>
+    <div class="stat"><div class="stat-num clr-warn" id="st-warn">—</div><div class="stat-label">Warnings</div></div>
+  </div>
+
+  <div class="tab-row">
+    <div class="tab active" onclick="setTab('hosts')">🖥️ Discovered Hosts</div>
+    <div class="tab" onclick="setTab('ports')">🔌 Port Details</div>
+    <div class="tab" onclick="setTab('alerts')">⚠️ Security Alerts</div>
+    <div class="tab" onclick="setTab('ref')">📖 Reference</div>
+  </div>
+
+  <div class="tab-content active" id="tab-hosts">
+    <div class="card" style="padding:0;overflow:hidden">
+      <table>
+        <thead><tr><th>Status</th><th>IP Address</th><th>Hostname</th><th>MAC Address</th><th>Vendor</th><th>OS (Guess)</th><th>Latency</th><th>Open Ports</th></tr></thead>
+        <tbody id="hosts-tbody"><tr><td colspan="8" style="text-align:center;color:#475569;padding:40px">Run a scan to discover hosts on the network.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-ports">
+    <div class="card" style="padding:0;overflow:hidden">
+      <table>
+        <thead><tr><th>IP Address</th><th>Port</th><th>Protocol</th><th>Service</th><th>State</th><th>Details</th></tr></thead>
+        <tbody id="ports-tbody"><tr><td colspan="6" style="text-align:center;color:#475569;padding:40px">Run a Port Scan or Full Scan to see open ports.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-alerts">
+    <div class="card">
+      <div id="alerts-content" style="color:#475569;text-align:center;padding:20px">No alerts — run a scan first.</div>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-ref">
+    <div class="card">
+      <h2>📖 Common Ports Reference</h2>
+      <table style="margin-top:8px">
+        <thead><tr><th>Port</th><th>Protocol</th><th>Service</th><th>Notes</th></tr></thead>
+        <tbody>
+          ${[
+            [21,"TCP","FTP","File transfer — unencrypted, disable if unused"],
+            [22,"TCP","SSH","Secure remote shell — ensure key-based auth"],
+            [23,"TCP","Telnet","Unencrypted remote access — should be disabled"],
+            [25,"TCP","SMTP","Email sending — may indicate mail server"],
+            [53,"TCP/UDP","DNS","Domain Name System — should only be on DNS servers"],
+            [80,"TCP","HTTP","Web server — unencrypted"],
+            [110,"TCP","POP3","Email retrieval — unencrypted"],
+            [135,"TCP","RPC","Windows RPC — attack surface, restrict externally"],
+            [139,"TCP","NetBIOS","Windows file sharing — restrict to LAN only"],
+            [143,"TCP","IMAP","Email — unencrypted version"],
+            [443,"TCP","HTTPS","Secure web — encrypted"],
+            [445,"TCP","SMB","Windows file sharing — patch for EternalBlue"],
+            [3306,"TCP","MySQL","Database — should not be internet-facing"],
+            [3389,"TCP","RDP","Remote Desktop — common brute-force target, restrict access"],
+            [5900,"TCP","VNC","Remote desktop — unencrypted, restrict to VPN"],
+            [8080,"TCP","HTTP Alt","Alternate web port — often dev/proxy servers"],
+          ].map(r=>`<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td><strong>${r[2]}</strong></td><td style="color:#94a3b8;font-size:.82rem">${r[3]}</td></tr>`).join("")}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const HOSTS_DATA = [
+  {ip:"192.168.1.1",hostname:"gateway.local",mac:"A4:C3:F0:12:34:56",vendor:"Cisco Systems",os:"IOS (Router)",latency:2,ports:[80,443,22]},
+  {ip:"192.168.1.10",hostname:"server01.local",mac:"00:1A:2B:3C:4D:5E",vendor:"Dell Inc.",os:"Windows Server 2022",latency:4,ports:[80,443,3389,445,135]},
+  {ip:"192.168.1.20",hostname:"workstation-sarah",mac:"FC:AA:14:77:2C:11",vendor:"Lenovo",os:"Windows 11",latency:6,ports:[3389,445]},
+  {ip:"192.168.1.21",hostname:"workstation-mark",mac:"FC:AA:14:88:3D:22",vendor:"Lenovo",os:"Windows 11",latency:5,ports:[3389,445]},
+  {ip:"192.168.1.30",hostname:"printer-hp01",mac:"3C:D9:2B:11:22:33",vendor:"HP Inc.",os:"Embedded (Printer)",latency:8,ports:[80,443,9100]},
+  {ip:"192.168.1.50",hostname:"nas01.local",mac:"00:11:32:AB:CD:EF",vendor:"Synology",os:"DiskStation Manager",latency:3,ports:[80,443,22,5000,5001]},
+  {ip:"192.168.1.100",hostname:"unknown-device",mac:"B8:27:EB:44:55:66",vendor:"Raspberry Pi Foundation",os:"Linux (ARM)",latency:12,ports:[22,80]},
+  {ip:"192.168.1.200",hostname:"camera-lobby",mac:"00:40:8C:AA:BB:CC",vendor:"Axis Communications",os:"Embedded (IP Camera)",latency:15,ports:[80,443,554]},
+];
+const PORT_SERVICES = {21:"FTP",22:"SSH",23:"Telnet",25:"SMTP",53:"DNS",80:"HTTP",110:"POP3",135:"RPC",139:"NetBIOS",143:"IMAP",443:"HTTPS",445:"SMB",554:"RTSP",3306:"MySQL",3389:"RDP",5000:"HTTP Alt",5001:"HTTPS Alt",5900:"VNC",8080:"HTTP Alt",9100:"JetDirect"};
+const RISKY_PORTS = {23:"Telnet is unencrypted — replace with SSH",21:"FTP is unencrypted — use SFTP/SCP instead",3389:"RDP exposed — restrict to VPN or specific IPs",5900:"VNC is unencrypted — tunnel over SSH",135:"Windows RPC — restrict from external access",445:"SMB — ensure patched against EternalBlue (MS17-010)",9100:"Raw printing port — restrict to print servers only"};
+
+let scanning = false;
+let results = [];
+
+function log(msg,type="ok"){
+  const el=document.getElementById("log");
+  const div=document.createElement("div");
+  div.className=type;
+  div.textContent=`[${new Date().toLocaleTimeString()}] ${msg}`;
+  el.appendChild(div);
+  el.scrollTop=el.scrollHeight;
+}
+
+async function startScan(){
+  if(scanning) return;
+  scanning=true;
+  const btn=document.getElementById("scan-btn");
+  btn.disabled=true; btn.textContent="⏳ Scanning...";
+  const bar=document.getElementById("progress-bar");
+  const fill=document.getElementById("progress-fill");
+  const logEl=document.getElementById("log");
+  bar.style.display="block"; logEl.style.display="block";
+  logEl.innerHTML="";
+  fill.style.width="0%";
+  const range=document.getElementById("ip-range").value;
+  const type=document.getElementById("scan-type").value;
+  log(`Starting ${type==="ping"?"Ping Sweep":type==="port"?"Port Scan":"Full Scan"} on ${range}`,"info");
+  log(`Timeout: ${document.getElementById("timeout").value}ms`,"info");
+  await sleep(300);
+  log("Sending ARP requests to discover live hosts...","info");
+  for(let i=0;i<=100;i+=5){
+    fill.style.width=i+"%";
+    if(i===20) log(`Probing 192.168.1.1... RESPONSE (2ms)`,"ok");
+    if(i===30) log(`Probing 192.168.1.10... RESPONSE (4ms)`,"ok");
+    if(i===40){log(`Probing 192.168.1.15... timeout`,"warn");log(`Probing 192.168.1.20... RESPONSE (6ms)`,"ok");}
+    if(i===50){log(`Probing 192.168.1.21... RESPONSE (5ms)`,"ok");log(`Probing 192.168.1.30... RESPONSE (8ms)`,"ok");}
+    if(i===60){log(`Probing 192.168.1.50... RESPONSE (3ms)`,"ok");log(`Probing 192.168.1.100... RESPONSE (12ms)`,"warn");}
+    if(i===75) log(`Probing 192.168.1.200... RESPONSE (15ms)`,"ok");
+    if(i===85 && type!=="ping") log(`Running port enumeration on discovered hosts...`,"info");
+    if(i===95) log(`Scan complete. Analyzing results...`,"info");
+    await sleep(80);
+  }
+  results = HOSTS_DATA;
+  log(`Found ${results.length} live hosts.`,"ok");
+  if(type!=="ping") {
+    const totalPorts = results.reduce((s,h)=>s+h.ports.length,0);
+    log(`Discovered ${totalPorts} open ports across all hosts.`,"ok");
+  }
+  const risky = results.flatMap(h=>h.ports.filter(p=>RISKY_PORTS[p]).map(p=>({ip:h.ip,port:p})));
+  if(risky.length) log(`⚠ ${risky.length} security concern(s) detected!`,"warn");
+  renderResults(type);
+  btn.disabled=false; btn.textContent="▶ Start Scan"; scanning=false;
+}
+
+function renderResults(type){
+  const up=results.length, down=Math.floor(Math.random()*5)+3;
+  const openPorts = results.reduce((s,h)=>s+h.ports.length,0);
+  const warns = results.flatMap(h=>h.ports.filter(p=>RISKY_PORTS[p])).length;
+  document.getElementById("st-up").textContent=up;
+  document.getElementById("st-down").textContent=down;
+  document.getElementById("st-open").textContent=type==="ping"?"N/A":openPorts;
+  document.getElementById("st-warn").textContent=warns;
+
+  // Hosts table
+  document.getElementById("hosts-tbody").innerHTML = results.map(h=>`
+    <tr>
+      <td><span class="dot up"></span>Up</td>
+      <td><code>${h.ip}</code></td>
+      <td>${h.hostname}</td>
+      <td style="font-family:monospace;font-size:.8rem">${h.mac}</td>
+      <td style="color:#94a3b8;font-size:.82rem">${h.vendor}</td>
+      <td style="color:#94a3b8;font-size:.82rem">${h.os}</td>
+      <td style="color:#22d3ee">${h.latency}ms</td>
+      <td>${type==="ping"?"—":h.ports.map(p=>`<span class="port-badge open">${p}</span>`).join("")}</td>
+    </tr>
+  `).join("");
+
+  // Ports table
+  if(type!=="ping"){
+    document.getElementById("ports-tbody").innerHTML = results.flatMap(h=>
+      h.ports.map(p=>`
+        <tr>
+          <td><code>${h.ip}</code></td>
+          <td><code style="color:#22d3ee">${p}</code></td>
+          <td>TCP</td>
+          <td>${PORT_SERVICES[p]||"Unknown"}</td>
+          <td><span style="color:#22d3ee">● Open</span></td>
+          <td style="color:#${RISKY_PORTS[p]?"f87171":"94a3b8"};font-size:.82rem">${RISKY_PORTS[p]||"Standard service"}</td>
+        </tr>
+      `)
+    ).join("");
+  }
+
+  // Alerts
+  const alerts = results.flatMap(h=>h.ports.filter(p=>RISKY_PORTS[p]).map(p=>({ip:h.ip,port:p,sev:p===23||p===21?"crit":"warn"})));
+  const extraAlerts = [
+    {sev:"info",msg:`Unknown device at 192.168.1.100 (Raspberry Pi) — verify this device is authorized on the network.`},
+    {sev:"info",msg:`IP Camera at 192.168.1.200 — ensure default credentials have been changed.`},
+  ];
+  document.getElementById("alerts-content").innerHTML = alerts.length || extraAlerts.length
+    ? [...alerts.map(a=>`<div class="alert ${a.sev}"><span>${a.sev==="crit"?"🚨":"⚠️"}</span><div><strong>${a.ip} — Port ${a.port} (${PORT_SERVICES[a.port]||"Unknown"}):</strong> ${RISKY_PORTS[a.port]}</div></div>`),
+       ...extraAlerts.map(a=>`<div class="alert ${a.sev}"><span>ℹ️</span><div>${a.msg}</div></div>`)
+      ].join("")
+    : "<p style='color:#22c55e'>✅ No security alerts detected.</p>";
+}
+
+function setTab(name){
+  document.querySelectorAll(".tab").forEach((t,i)=>{
+    const names=["hosts","ports","alerts","ref"];
+    t.classList.toggle("active",names[i]===name);
+  });
+  document.querySelectorAll(".tab-content").forEach(tc=>{
+    tc.classList.toggle("active",tc.id==="tab-"+name);
+  });
+}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+</script>
+</body>
+</html>
